@@ -130,7 +130,11 @@ function App() {
 
   useEffect(() => {
     localStorage.setItem('pickleball_stats', JSON.stringify(userStats))
-  }, [userStats])
+    // Also save user-specific stats
+    if (currentUser) {
+      localStorage.setItem('pickleball_stats_' + currentUser.id, JSON.stringify(userStats))
+    }
+  }, [userStats, currentUser])
 
   const showNotification = (message) => {
     setNotification(message)
@@ -139,6 +143,7 @@ function App() {
 
   const handleLogin = (email, password) => {
     console.log('Attempting login with:', email, 'Users in state:', users.length)
+    console.log('Available users:', users.map(u => ({ email: u.email, name: u.name })))
     const user = users.find(u => u.email === email && u.password === password)
     if (user) {
       setCurrentUser(user)
@@ -146,10 +151,13 @@ function App() {
       setAuthModal({ open: false, type: 'login' })
       showNotification('Welcome back, ' + user.name + '!')
       
-      // Load user-specific data
+      // Load user-specific stats
       const savedStats = localStorage.getItem('pickleball_stats_' + user.id)
       if (savedStats) {
         setUserStats(JSON.parse(savedStats))
+      } else {
+        // Initialize default stats for new users
+        setUserStats({ matches: 0, wins: 0, losses: 0, winRate: 0 })
       }
     } else {
       showNotification('Invalid email or password')
