@@ -166,7 +166,7 @@ function App() {
     }
   }
 
-  const handleRegister = (name, email, password, location, skill) => {
+  const handleRegister = (name, email, password, location, gender, skill) => {
     if (users.find(u => u.email === email)) {
       showNotification('Email already registered')
       return
@@ -178,6 +178,7 @@ function App() {
       email,
       password,
       location,
+      gender,
       skill,
       createdAt: new Date().toISOString()
     }
@@ -307,6 +308,7 @@ function App() {
       userName: currentUser.name,
       userSkill: currentUser.skill,
       userLocation: currentUser.location,
+      userGender: currentUser.gender,
       tournamentId: tournament.id,
       tournamentName: tournament.name,
       date: tournament.date,
@@ -1044,6 +1046,17 @@ function App() {
                   />
                 </div>
                 <div>
+                  <label className="block text-sm font-medium text-gray-700 mb-2">Gender</label>
+                  <select 
+                    id="register-gender"
+                    className="w-full border border-gray-300 rounded-lg px-4 py-2 focus:ring-2 focus:ring-purple-500 focus:border-transparent"
+                  >
+                    <option value="male">Male</option>
+                    <option value="female">Female</option>
+                    <option value="other">Other</option>
+                  </select>
+                </div>
+                <div>
                   <label className="block text-sm font-medium text-gray-700 mb-2">Skill Level</label>
                   <select 
                     id="register-skill"
@@ -1062,8 +1075,9 @@ function App() {
                     const email = document.getElementById('register-email').value
                     const password = document.getElementById('register-password').value
                     const location = document.getElementById('register-location').value
+                    const gender = document.getElementById('register-gender').value
                     const skill = document.getElementById('register-skill').value
-                    handleRegister(name, email, password, location, skill)
+                    handleRegister(name, email, password, location, gender, skill)
                   }}
                   className="w-full bg-purple-600 text-white px-6 py-3 rounded-lg font-medium hover:bg-purple-700 transition"
                 >
@@ -1448,6 +1462,7 @@ function App() {
                     <tr className="border-b">
                       <th className="text-left py-3 px-4 text-gray-600 font-medium">Player</th>
                       <th className="text-left py-3 px-4 text-gray-600 font-medium">Location</th>
+                      <th className="text-left py-3 px-4 text-gray-600 font-medium">Gender</th>
                       <th className="text-left py-3 px-4 text-gray-600 font-medium">Skill Rating</th>
                       <th className="text-left py-3 px-4 text-gray-600 font-medium">Division</th>
                     </tr>
@@ -1457,6 +1472,7 @@ function App() {
                       <tr key={reg.id} className="border-b hover:bg-gray-50">
                         <td className="py-3 px-4 font-medium text-gray-800">{reg.userName}</td>
                         <td className="py-3 px-4 text-gray-600">{reg.userLocation}</td>
+                        <td className="py-3 px-4 text-gray-600 capitalize">{reg.userGender || 'N/A'}</td>
                         <td className="py-3 px-4 text-gray-600">{reg.userSkill}</td>
                         <td className="py-3 px-4 text-gray-600">{reg.division}</td>
                       </tr>
