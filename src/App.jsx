@@ -47,6 +47,7 @@ function App() {
   const [cartModal, setCartModal] = useState(false)
   const [checkoutModal, setCheckoutModal] = useState(false)
   const [playerModal, setPlayerModal] = useState({ open: false, player: null })
+  const [tournamentDetailModal, setTournamentDetailModal] = useState({ open: false, tournament: null })
   const [notification, setNotification] = useState(null)
   const [storeFilter, setStoreFilter] = useState('all')
   
@@ -228,20 +229,29 @@ function App() {
     setCart(prev => prev.filter(item => item.id !== productId))
   }
 
-  // Combine static players with registered users
+  // Combine static players with all registered users
   const allPlayers = [...players]
-  if (currentUser) {
+  
+  // Add all registered users to the players list
+  users.forEach(user => {
+    const userStats = JSON.parse(localStorage.getItem('pickleball_stats_' + user.id) || '{"matches":0,"wins":0,"losses":0,"winRate":0}')
+    const userTournamentCount = userTournaments.filter(t => t.userId === user.id).length
+    
     const userAsPlayer = {
-      id: currentUser.id,
-      name: currentUser.name,
-      location: currentUser.location,
-      skill: currentUser.skill,
+      id: user.id,
+      name: user.name,
+      location: user.location,
+      skill: user.skill,
       winRate: userStats.winRate || 0,
-      tournaments: userTournaments.filter(t => t.userId === currentUser.id).length,
+      tournaments: userTournamentCount,
       ranking: players.length + 1
     }
-    allPlayers.push(userAsPlayer)
-  }
+    
+    // Only add if not already in the list (avoid duplicates)
+    if (!allPlayers.find(p => p.id === user.id)) {
+      allPlayers.push(userAsPlayer)
+    }
+  })
 
   const [playerSort, setPlayerSort] = useState('skill')
 
@@ -278,7 +288,7 @@ function App() {
     showNotification('Order placed successfully!')
   }
 
-  const handleTournamentSignup = (tournament) => {
+  const handleTournamentSignup = (tournament, division = null) => {
     if (!isLoggedIn) {
       setAuthModal({ open: true, type: 'login' })
       showNotification('Please login to register')
@@ -295,11 +305,14 @@ function App() {
       id: Date.now(),
       userId: currentUser.id,
       userName: currentUser.name,
+      userSkill: currentUser.skill,
+      userLocation: currentUser.location,
       tournamentId: tournament.id,
       tournamentName: tournament.name,
       date: tournament.date,
       location: tournament.location,
       type: tournament.type,
+      division: division || tournament.type,
       registeredAt: new Date().toISOString()
     }
     
@@ -452,27 +465,32 @@ function App() {
 
             <h2 className="text-3xl font-bold text-gray-800 mt-12 mb-8">Upcoming Tournaments</h2>
             <div className="grid grid-cols-1 md:grid-cols-3 gap-6">
-              {tournaments.slice(0, 3).map(t => (
-                <div key={t.id} className="bg-white rounded-xl shadow-md overflow-hidden hover:-translate-y-1 transition-transform">
-                  <div className="bg-gradient-to-r from-purple-600 to-purple-800 p-4">
-                    <span className="bg-white bg-opacity-20 text-white px-3 py-1 rounded-full text-sm">{t.type}</span>
-                  </div>
-                  <div className="p-6">
-                    <h3 className="text-xl font-bold text-gray-800 mb-2">{t.name}</h3>
-                    <div className="space-y-2 text-gray-600">
-                      <p className="flex items-center"><span className="mr-2">📅</span>{t.date}</p>
-                      <p className="flex items-center"><span className="mr-2">📍</span>{t.location}</p>
-                      <p className="flex items-center"><span className="mr-2">🏆</span>{t.prize}</p>
+              {tournaments.slice(0, 3).map(t => {
+                const isRegistered = userTournaments.some(reg => reg.userId === currentUser?.id && reg.tournamentId === t.id)
+                return (
+                  <div key={t.id} className={`bg-white rounded-xl shadow-md overflow-hidden hover:-translate-y-1 transition-transform cursor-pointer ${isRegistered ? 'border-2 border-green-500' : ''}`} onClick={() => setTournamentDetailModal({ open: true, tournament: t })}>
+                    <div className="bg-gradient-to-r from-purple-600 to-purple-800 p-4 flex justify-between items-center">
+                      <span className="bg-white bg-opacity-20 text-white px-3 py-1 rounded-full text-sm">{t.type}</span>
+                      {isRegistered && <span className="bg-green-500 text-white px-3 py-1 rounded-full text-sm">✓ Registered</span>}
                     </div>
-                    <button 
-                      onClick={() => handleTournamentSignup(t)}
-                      className="mt-4 w-full bg-purple-600 text-white py-2 rounded-lg font-medium hover:bg-purple-700 transition"
-                    >
-                      Register Now
-                    </button>
+                    <div className="p-6">
+                      <h3 className="text-xl font-bold text-gray-800 mb-2">{t.name}</h3>
+                      <div className="space-y-2 text-gray-600">
+                        <p className="flex items-center"><span className="mr-2">📅</span>{t.date}</p>
+                        <p className="flex items-center"><span className="mr-2">📍</span>{t.location}</p>
+                        <p className="flex items-center"><span className="mr-2">🏆</span>{t.prize}</p>
+                      </div>
+                      <button 
+                        onClick={(e) => { e.stopPropagation(); handleTournamentSignup(t) }}
+                        disabled={isRegistered}
+                        className={`mt-4 w-full py-2 rounded-lg font-medium transition ${isRegistered ? 'bg-gray-300 text-gray-600 cursor-not-allowed' : 'bg-purple-600 text-white hover:bg-purple-700'}`}
+                      >
+                        {isRegistered ? 'Already Registered' : 'Register Now'}
+                      </button>
+                    </div>
                   </div>
-                </div>
-              ))}
+                )
+              })}
             </div>
           </div>
         </>
@@ -526,29 +544,34 @@ function App() {
           </div>
 
           <div className="grid grid-cols-1 md:grid-cols-2 lg:grid-cols-3 gap-6">
-            {tournaments.map(t => (
-              <div key={t.id} className="bg-white rounded-xl shadow-md overflow-hidden hover:-translate-y-1 transition-transform">
-                <div className="bg-gradient-to-r from-purple-600 to-purple-800 p-4">
-                  <span className="bg-white bg-opacity-20 text-white px-3 py-1 rounded-full text-sm">{t.type}</span>
-                </div>
-                <div className="p-6">
-                  <h3 className="text-xl font-bold text-gray-800 mb-2">{t.name}</h3>
-                  <div className="space-y-2 text-gray-600">
-                    <p className="flex items-center"><span className="mr-2">📅</span>{t.date}</p>
-                    <p className="flex items-center"><span className="mr-2">📍</span>{t.location}</p>
-                    <p className="flex items-center"><span className="mr-2">⭐</span>{t.skill}</p>
-                    <p className="flex items-center"><span className="mr-2">🏆</span>{t.prize}</p>
-                    <p className="flex items-center"><span className="mr-2">👥</span>{t.registered}/{t.maxPlayers} registered</p>
+            {tournaments.map(t => {
+              const isRegistered = userTournaments.some(reg => reg.userId === currentUser?.id && reg.tournamentId === t.id)
+              return (
+                <div key={t.id} className={`bg-white rounded-xl shadow-md overflow-hidden hover:-translate-y-1 transition-transform cursor-pointer ${isRegistered ? 'border-2 border-green-500' : ''}`} onClick={() => setTournamentDetailModal({ open: true, tournament: t })}>
+                  <div className="bg-gradient-to-r from-purple-600 to-purple-800 p-4 flex justify-between items-center">
+                    <span className="bg-white bg-opacity-20 text-white px-3 py-1 rounded-full text-sm">{t.type}</span>
+                    {isRegistered && <span className="bg-green-500 text-white px-3 py-1 rounded-full text-sm">✓ Registered</span>}
                   </div>
-                  <button 
-                    onClick={() => handleTournamentSignup(t)}
-                    className="mt-4 w-full bg-purple-600 text-white py-2 rounded-lg font-medium hover:bg-purple-700 transition"
-                  >
-                    Register Now
-                  </button>
+                  <div className="p-6">
+                    <h3 className="text-xl font-bold text-gray-800 mb-2">{t.name}</h3>
+                    <div className="space-y-2 text-gray-600">
+                      <p className="flex items-center"><span className="mr-2">📅</span>{t.date}</p>
+                      <p className="flex items-center"><span className="mr-2">📍</span>{t.location}</p>
+                      <p className="flex items-center"><span className="mr-2">⭐</span>{t.skill}</p>
+                      <p className="flex items-center"><span className="mr-2">🏆</span>{t.prize}</p>
+                      <p className="flex items-center"><span className="mr-2">👥</span>{t.registered}/{t.maxPlayers} registered</p>
+                    </div>
+                    <button 
+                      onClick={(e) => { e.stopPropagation(); handleTournamentSignup(t) }}
+                      disabled={isRegistered}
+                      className={`mt-4 w-full py-2 rounded-lg font-medium transition ${isRegistered ? 'bg-gray-300 text-gray-600 cursor-not-allowed' : 'bg-purple-600 text-white hover:bg-purple-700'}`}
+                    >
+                      {isRegistered ? 'Already Registered' : 'Register Now'}
+                    </button>
+                  </div>
                 </div>
-              </div>
-            ))}
+              )
+            })}
           </div>
         </div>
       )}
@@ -1374,6 +1397,80 @@ function App() {
             <button 
               onClick={() => setPlayerModal({ open: false, player: null })}
               className="w-full bg-purple-600 text-white py-2 rounded-lg font-medium hover:bg-purple-700 transition"
+            >
+              Close
+            </button>
+          </div>
+        </div>
+      )}
+
+      {/* Tournament Detail Modal */}
+      {tournamentDetailModal.open && (
+        <div className="fixed inset-0 bg-black bg-opacity-50 flex items-center justify-center z-50">
+          <div className="bg-white rounded-xl shadow-2xl p-8 max-w-4xl w-full mx-4 max-h-[80vh] overflow-y-auto">
+            <div className="flex justify-between items-center mb-6">
+              <h2 className="text-2xl font-bold text-gray-800">{tournamentDetailModal.tournament?.name}</h2>
+              <button onClick={() => setTournamentDetailModal({ open: false, tournament: null })} className="text-gray-500 hover:text-gray-700 text-2xl">✕</button>
+            </div>
+            
+            <div className="grid grid-cols-1 md:grid-cols-2 gap-6 mb-6">
+              <div className="bg-purple-50 rounded-lg p-4">
+                <p className="text-sm text-gray-600">Date</p>
+                <p className="text-lg font-bold text-gray-800">{tournamentDetailModal.tournament?.date}</p>
+              </div>
+              <div className="bg-purple-50 rounded-lg p-4">
+                <p className="text-sm text-gray-600">Location</p>
+                <p className="text-lg font-bold text-gray-800">{tournamentDetailModal.tournament?.location}</p>
+              </div>
+              <div className="bg-purple-50 rounded-lg p-4">
+                <p className="text-sm text-gray-600">Type</p>
+                <p className="text-lg font-bold text-gray-800">{tournamentDetailModal.tournament?.type}</p>
+              </div>
+              <div className="bg-purple-50 rounded-lg p-4">
+                <p className="text-sm text-gray-600">Skill Level</p>
+                <p className="text-lg font-bold text-gray-800">{tournamentDetailModal.tournament?.skill}</p>
+              </div>
+              <div className="bg-purple-50 rounded-lg p-4">
+                <p className="text-sm text-gray-600">Prize</p>
+                <p className="text-lg font-bold text-gray-800">{tournamentDetailModal.tournament?.prize}</p>
+              </div>
+              <div className="bg-purple-50 rounded-lg p-4">
+                <p className="text-sm text-gray-600">Registration</p>
+                <p className="text-lg font-bold text-gray-800">{tournamentDetailModal.tournament?.registered}/{tournamentDetailModal.tournament?.maxPlayers}</p>
+              </div>
+            </div>
+
+            <h3 className="text-xl font-bold text-gray-800 mb-4">Registered Participants</h3>
+            {userTournaments.filter(reg => reg.tournamentId === tournamentDetailModal.tournament?.id).length > 0 ? (
+              <div className="overflow-x-auto">
+                <table className="w-full">
+                  <thead>
+                    <tr className="border-b">
+                      <th className="text-left py-3 px-4 text-gray-600 font-medium">Player</th>
+                      <th className="text-left py-3 px-4 text-gray-600 font-medium">Location</th>
+                      <th className="text-left py-3 px-4 text-gray-600 font-medium">Skill Rating</th>
+                      <th className="text-left py-3 px-4 text-gray-600 font-medium">Division</th>
+                    </tr>
+                  </thead>
+                  <tbody>
+                    {userTournaments.filter(reg => reg.tournamentId === tournamentDetailModal.tournament?.id).map(reg => (
+                      <tr key={reg.id} className="border-b hover:bg-gray-50">
+                        <td className="py-3 px-4 font-medium text-gray-800">{reg.userName}</td>
+                        <td className="py-3 px-4 text-gray-600">{reg.userLocation}</td>
+                        <td className="py-3 px-4 text-gray-600">{reg.userSkill}</td>
+                        <td className="py-3 px-4 text-gray-600">{reg.division}</td>
+                      </tr>
+                    ))}
+                  </tbody>
+                </table>
+              </div>
+            ) : (
+              <p className="text-gray-500 text-center py-8">No participants registered yet</p>
+            )}
+
+            <button 
+              onClick={() => setTournamentDetailModal({ open: false, tournament: null })}
+              className="mt-6 w-full bg-purple-600 text-white py-2 rounded-lg font-medium hover:bg-purple-700 transition"
             >
               Close
             </button>
